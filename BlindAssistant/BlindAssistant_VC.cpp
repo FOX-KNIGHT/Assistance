@@ -185,18 +185,18 @@ void DrawCyberCockpitHUD(HDC hdc, const RECT& r) {
     DeleteObject(bRight);
     TextOutW(hdc, rR.left + 12, rR.top + 15, g_currentStatus.rightOccupied ? L"RIGHT OCC" : L"RIGHT CLR", 9);
 
-    // Recommended Evasion Command Badge
+    // Recommended Evasion Command Badge (Displays Exact Step Count & Threat Level)
     COLORREF cmdColor = RGB(40, 160, 220);
-    const wchar_t* cmdText = L"NAVIGATE: CLEAR CORRIDOR";
+    std::wstring cmdText = L"NAVIGATE: CLEAR CORRIDOR (LVL 1)";
     if (g_currentStatus.recommendedCommand == NavigationCommand::STOP_IMMEDIATE) {
         cmdColor = RGB(220, 40, 40);
-        cmdText = L"ACTION: STOP IMMEDIATELY!";
+        cmdText = L"THREAT LVL " + std::to_wstring(g_currentStatus.threatLevel) + L": STOP IMMEDIATELY!";
     } else if (g_currentStatus.recommendedCommand == NavigationCommand::MOVE_RIGHT) {
         cmdColor = RGB(240, 160, 40);
-        cmdText = L"ACTION: STEP SLIGHTLY RIGHT";
+        cmdText = L"TAKE " + std::to_wstring(g_currentStatus.recommendedSteps) + L" STEP(S) RIGHT (LVL " + std::to_wstring(g_currentStatus.threatLevel) + L")";
     } else if (g_currentStatus.recommendedCommand == NavigationCommand::MOVE_LEFT) {
         cmdColor = RGB(240, 160, 40);
-        cmdText = L"ACTION: STEP SLIGHTLY LEFT";
+        cmdText = L"TAKE " + std::to_wstring(g_currentStatus.recommendedSteps) + L" STEP(S) LEFT (LVL " + std::to_wstring(g_currentStatus.threatLevel) + L")";
     }
 
     HBRUSH bCmd = CreateSolidBrush(cmdColor);
@@ -205,7 +205,7 @@ void DrawCyberCockpitHUD(HDC hdc, const RECT& r) {
     DeleteObject(bCmd);
 
     SetTextColor(hdc, RGB(255, 255, 255));
-    TextOutW(hdc, rCmd.left + 25, rCmd.top + 12, cmdText, (int)wcslen(cmdText));
+    TextOutW(hdc, rCmd.left + 15, rCmd.top + 12, cmdText.c_str(), (int)cmdText.length());
 
     // 2. Draw Real-Time Telemetry JSON & Voice Logs (Bottom Panel)
     RECT logBox = { 20, 560, r.right - 20, r.bottom - 15 };

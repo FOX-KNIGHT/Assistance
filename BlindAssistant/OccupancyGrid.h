@@ -19,6 +19,9 @@ struct CorridorZoneStatus {
     bool centerOccupied;
     bool rightOccupied;
     float closestCenterDepthMeters;
+    int recommendedSteps;       // Number of physical human steps (0.45m/step) needed to clear hazard
+    float approachingSpeedMps;  // Speed of person approaching towards camera (m/s)
+    int threatLevel;            // Threat severity: 1 (Clear), 2 (Static), 3 (Approaching), 4 (Critical Fast Approach)
     NavigationCommand recommendedCommand;
     std::wstring voicePrompt;
 };
@@ -29,7 +32,7 @@ public:
 
     CorridorZoneStatus EvaluateCorridors(const std::vector<TrackedObstacle>& obstacles);
 
-    static std::wstring CommandToVoiceString(NavigationCommand cmd, float closestDepth);
+    static std::wstring CommandToVoiceString(NavigationCommand cmd, float closestDepth, int steps = 1, float approachSpeed = 0.0f, int threatLevel = 1);
 
 private:
     float m_corridorHalfWidth;
