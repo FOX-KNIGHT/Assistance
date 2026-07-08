@@ -19,26 +19,35 @@ CorridorZoneStatus OccupancyGrid::EvaluateCorridors(const std::vector<TrackedObs
     status.closestCenterDepthMeters = 99.0f;
 
     for (const auto& obs : obstacles) {
-        float latX = obs.kinematics.lateralX;
         float depthZ = obs.kinematics.depthZ;
+        if (depthZ > 4.5f) continue; // Ignore far objects
 
-        if (depthZ > 4.0f) continue; // Ignore far objects
+        // True egocentric physical span calculation:
+        // Compute the lateral position (meters) of the left and right edges of the obstacle box
+        float leftEdgePx = (float)obs.bbox.x - 320.0f;
+        float rightEdgePx = (float)(obs.bbox.x + obs.bbox.width) - 320.0f;
+        float leftEdgeLatX = (leftEdgePx * depthZ) / 600.0f;
+        float rightEdgeLatX = (rightEdgePx * depthZ) / 600.0f;
 
-        if (std::fabs(latX) <= m_corridorHalfWidth) {
+        // Walking corridor center is [-0.58m, +0.58m] around the user
+        // If the obstacle span overlaps [-0.58m, +0.58m], it IS in our walking path!
+        if (rightEdgeLatX >= -0.58f && leftEdgeLatX <= 0.58f) {
             status.centerOccupied = true;
             if (depthZ < status.closestCenterDepthMeters) {
                 status.closestCenterDepthMeters = depthZ;
             }
-        } else if (latX < -m_corridorHalfWidth && latX >= -1.6f) {
+        }
+        if (leftEdgeLatX < -0.35f) {
             status.leftOccupied = true;
-        } else if (latX > m_corridorHalfWidth && latX <= 1.6f) {
+        }
+        if (rightEdgeLatX > 0.35f) {
             status.rightOccupied = true;
         }
     }
 
     // Decision Logic for Navigation Command
     if (status.centerOccupied) {
-        if (status.closestCenterDepthMeters <= 1.4f) {
+        if (status.closestCenterDepthMeters <= 2.2f || (status.leftOccupied && status.rightOccupied)) {
             status.recommendedCommand = NavigationCommand::STOP_IMMEDIATE;
         } else if (!status.rightOccupied) {
             status.recommendedCommand = NavigationCommand::MOVE_RIGHT;
