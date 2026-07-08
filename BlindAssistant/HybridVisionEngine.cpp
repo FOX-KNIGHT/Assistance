@@ -8,7 +8,8 @@
 
 HybridVisionEngine::HybridVisionEngine()
     : m_classifierLoaded(false) {
-    m_mog2 = cv::createBackgroundSubtractorMOG2(500, 25.0, true);
+    // Industry standard variance threshold (64.0) rejects sensor grain, air dust, and ambient flicker
+    m_mog2 = cv::createBackgroundSubtractorMOG2(500, 64.0, true);
 
     // Load real OpenCV Haar Cascade for person/face detection from OpenCV SDK
     std::vector<std::string> cascadePaths = {
@@ -28,30 +29,32 @@ std::vector<HybridDetection> HybridVisionEngine::DetectFrame(const cv::Mat& fram
     std::vector<HybridDetection> results;
     if (frame.empty()) return results;
 
+    // Pre-process: Spatial Denoising to eliminate airborne particles, dust, and sensor grain
+    cv::Mat denoised;
+    cv::GaussianBlur(frame, denoised, cv::Size(9, 9), 2.0);
+
     // 1. Real Person/Face Detection on live frame
     if (m_classifierLoaded) {
         cv::Mat gray;
-        cv::cvtColor(frame, gray, cv::COLOR_BGR2GRAY);
+        cv::cvtColor(denoised, gray, cv::COLOR_BGR2GRAY);
         cv::equalizeHist(gray, gray);
 
         std::vector<cv::Rect> faces;
-        m_personClassifier.detectMultiScale(gray, faces, 1.15, 4, 0, cv::Size(60, 60));
+        m_personClassifier.detectMultiScale(gray, faces, 1.18, 5, 0, cv::Size(70, 70));
 
         for (const auto& faceRect : faces) {
-            // Expand bounding box slightly to capture torso/person context
             int expandY = (std::min)(frame.rows - (faceRect.y + faceRect.height), faceRect.height * 2);
             cv::Rect personBox(faceRect.x, faceRect.y, faceRect.width, faceRect.height + expandY);
-
-            results.push_back({ personBox, "Person Ahead", 0.92f, false });
+            results.push_back({ personBox, "Person Ahead", 0.94f, false });
         }
     }
 
     // 2. Real-World Adaptive MOG2 Motion Hazard Detection
-    // Strict thresholding prevents alarm fatigue from lighting flicker or tiny background movement
+    // Strict contour solidity & physical size gates eliminate air particles, dust, and lighting flicker
     if (enableMOG2Motion) {
         cv::Mat fgMask, kernel;
-        m_mog2->apply(frame, fgMask, 0.003); // Low learning rate prevents background drift
-        kernel = cv::getStructuringElement(cv::MORPH_ELLIPSE, cv::Size(7, 7));
+        m_mog2->apply(denoised, fgMask, 0.002);
+        kernel = cv::getStructuringElement(cv::MORPH_ELLIPSE, cv::Size(9, 9));
         cv::morphologyEx(fgMask, fgMask, cv::MORPH_OPEN, kernel);
         cv::morphologyEx(fgMask, fgMask, cv::MORPH_CLOSE, kernel);
 
@@ -59,11 +62,13 @@ std::vector<HybridDetection> HybridVisionEngine::DetectFrame(const cv::Mat& fram
         cv::findContours(fgMask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
 
         for (const auto& cnt : contours) {
+            double actualArea = cv::contourArea(cnt);
             cv::Rect bounding = cv::boundingRect(cnt);
 
-            // Strict physical hazard gate:
-            // Must be physically substantial (area >= 4500 px^2, width >= 50, height >= 75)
-            if (bounding.area() >= 4500 && bounding.width >= 50 && bounding.height >= 75) {
+            // Double safety gate:
+            // 1. Solid filled pixels >= 3200 (prevents sparse dust/air particle scatter)
+            // 2. Physical bounding dimensions >= 7500 px^2, width >= 65, height >= 95
+            if (actualArea >= 3200.0 && bounding.area() >= 7500 && bounding.width >= 65 && bounding.height >= 95) {
                 bool duplicate = false;
                 for (const auto& existing : results) {
                     cv::Rect inter = existing.bbox & bounding;
@@ -72,8 +77,8 @@ std::vector<HybridDetection> HybridVisionEngine::DetectFrame(const cv::Mat& fram
                         break;
                     }
                 }
-                if (!duplicate && results.size() < 4) {
-                    results.push_back({ bounding, "Moving Physical Obstacle", 0.86f, true });
+                if (!duplicate && results.size() < 3) {
+                    results.push_back({ bounding, "Moving Physical Obstacle", 0.88f, true });
                 }
             }
         }

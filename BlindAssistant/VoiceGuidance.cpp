@@ -28,7 +28,7 @@ bool VoiceGuidance::Initialize() {
     hr = CoCreateInstance(CLSID_SpVoice, NULL, CLSCTX_ALL, IID_ISpVoice, (void**)&m_pVoice);
     if (SUCCEEDED(hr) && m_pVoice) {
         m_initialized = true;
-        SetSpeechRate(160); // Default 160 WPM
+        SetSpeechRate(190); // Default 190 WPM for crisp real-time blind navigation
         return true;
     }
     return false;
@@ -48,11 +48,8 @@ void VoiceGuidance::SpeakAlert(const std::wstring& message, AlertPriority priori
 
     if (m_muted || !m_initialized || !m_pVoice) return;
 
-    DWORD flags = SPF_ASYNC;
-    if (priority == AlertPriority::CRITICAL_EMERGENCY) {
-        flags |= SPF_PURGEBEFORESPEAK;
-    }
-
+    // Industry real-time sync: ALWAYS purge previous speech queue so alerts never lag behind real time
+    DWORD flags = SPF_ASYNC | SPF_PURGEBEFORESPEAK;
     m_pVoice->Speak(message.c_str(), flags, NULL);
 }
 
