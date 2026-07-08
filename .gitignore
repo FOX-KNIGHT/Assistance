@@ -1,0 +1,12 @@
+.vs/
+x64/
+opencv/
+*.obj
+*.pdb
+*.ilk
+*.tlog
+*.idb
+*.lib
+*.exp
+*.dll
+*.exe
