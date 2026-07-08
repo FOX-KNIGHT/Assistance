@@ -8,8 +8,8 @@
 
 HybridVisionEngine::HybridVisionEngine()
     : m_classifierLoaded(false) {
-    // Industry standard variance threshold (64.0) rejects sensor grain, air dust, and ambient flicker
-    m_mog2 = cv::createBackgroundSubtractorMOG2(500, 64.0, true);
+    // High industry contrast threshold (128.0) rejects ambient room shadows, wall breathing, and sensor noise
+    m_mog2 = cv::createBackgroundSubtractorMOG2(500, 128.0, true);
 
     // Load real OpenCV Haar Cascade for person/face detection from OpenCV SDK
     std::vector<std::string> cascadePaths = {
@@ -45,17 +45,16 @@ std::vector<HybridDetection> HybridVisionEngine::DetectFrame(const cv::Mat& fram
         for (const auto& faceRect : faces) {
             int expandY = (std::min)(frame.rows - (faceRect.y + faceRect.height), faceRect.height * 2);
             cv::Rect personBox(faceRect.x, faceRect.y, faceRect.width, faceRect.height + expandY);
-            results.push_back({ personBox, "Person Ahead", 0.94f, false });
+            results.push_back({ personBox, "Person Ahead", 0.95f, false });
         }
     }
 
     // 2. Real-World Adaptive MOG2 Motion Hazard Detection
-    // 2. Precision Multi-Zone Adaptive Hazard Detection (Ground / Torso / Overhead)
-    // Strictly categorizes hazards based on egocentric geometry to protect blind users in real environments
+    // Strict solidity & physical dimensions eliminate background wall/shelf disturbances
     if (enableMOG2Motion) {
         cv::Mat fgMask, kernel;
-        m_mog2->apply(denoised, fgMask, 0.002);
-        kernel = cv::getStructuringElement(cv::MORPH_ELLIPSE, cv::Size(9, 9));
+        m_mog2->apply(denoised, fgMask, 0.001); // Very low learning rate prevents room shadow flicker
+        kernel = cv::getStructuringElement(cv::MORPH_ELLIPSE, cv::Size(11, 11));
         cv::morphologyEx(fgMask, fgMask, cv::MORPH_OPEN, kernel);
         cv::morphologyEx(fgMask, fgMask, cv::MORPH_CLOSE, kernel);
 
@@ -65,29 +64,30 @@ std::vector<HybridDetection> HybridVisionEngine::DetectFrame(const cv::Mat& fram
         for (const auto& cnt : contours) {
             double actualArea = cv::contourArea(cnt);
             cv::Rect bounding = cv::boundingRect(cnt);
+            double solidity = actualArea / (std::max)(1, bounding.area());
 
-            // Double safety gate:
-            // 1. Solid filled pixels >= 3200 (prevents sparse dust/air particle scatter)
-            // 2. Physical bounding dimensions >= 7500 px^2, width >= 65, height >= 95
-            if (actualArea >= 3200.0 && bounding.area() >= 7500 && bounding.width >= 65 && bounding.height >= 95) {
-                bool duplicate = false;
+            // Strict physical significance gate:
+            // Must have high solidity (>=0.45), solid area >= 9000 px^2, width >= 100, height >= 130
+            if (actualArea >= 9000.0 && bounding.area() >= 18000 && bounding.width >= 100 && bounding.height >= 130 && solidity >= 0.45) {
+                bool duplicateOrShadow = false;
                 for (const auto& existing : results) {
                     cv::Rect inter = existing.bbox & bounding;
-                    if (inter.area() > (bounding.area() * 0.35)) {
-                        duplicate = true;
+                    // Suppress any motion blob that overlaps >15% with a detected person or existing box
+                    int minArea = (std::min)(existing.bbox.area(), bounding.area());
+                    if (inter.area() > (minArea * 0.15)) {
+                        duplicateOrShadow = true;
                         break;
                     }
                 }
-                if (!duplicate && results.size() < 4) {
-                    // Precision Industry Hazard Categorization based on egocentric vertical field of view
+                if (!duplicateOrShadow && results.size() < 3) {
                     std::string hazardLabel = "Dynamic Approaching Obstacle";
                     float conf = 0.89f;
 
                     int centerY = bounding.y + bounding.height / 2;
-                    if (centerY > (frame.rows * 0.68)) {
+                    if (centerY > (frame.rows * 0.70)) {
                         hazardLabel = "Ground Trip Hazard (<1.3m)";
                         conf = 0.93f;
-                    } else if (centerY < (frame.rows * 0.25)) {
+                    } else if (centerY < (frame.rows * 0.22)) {
                         hazardLabel = "Overhead Hazard (Head Risk)";
                         conf = 0.90f;
                     }
