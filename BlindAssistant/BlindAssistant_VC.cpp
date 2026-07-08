@@ -133,14 +133,14 @@ void ProcessNextNavigationFrame(HWND hwnd) {
             g_voice.PlaySonarWarning(minDepth);
         }
 
-        if (g_currentStatus.voicePrompt != g_lastSpokenPrompt) {
-            AlertPriority prio = AlertPriority::ROUTINE;
-            if (g_currentStatus.recommendedCommand == NavigationCommand::STOP_IMMEDIATE) {
-                prio = AlertPriority::CRITICAL_EMERGENCY;
-            }
-            g_voice.SpeakAlert(g_currentStatus.voicePrompt, prio);
-            g_lastSpokenPrompt = g_currentStatus.voicePrompt;
+        AlertPriority prio = AlertPriority::ROUTINE;
+        if (g_currentStatus.threatLevel == 4 || g_currentStatus.recommendedCommand == NavigationCommand::STOP_IMMEDIATE) {
+            prio = AlertPriority::CRITICAL_EMERGENCY;
+        } else if (g_currentStatus.threatLevel >= 3 || g_currentStatus.recommendedCommand != NavigationCommand::CLEAR_CORRIDOR) {
+            prio = AlertPriority::WARNING;
         }
+        g_voice.SpeakAlert(g_currentStatus.voicePrompt, prio);
+        g_lastSpokenPrompt = g_currentStatus.voicePrompt;
     }
 
     InvalidateRect(hwnd, NULL, TRUE);

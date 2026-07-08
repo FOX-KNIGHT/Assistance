@@ -38,6 +38,9 @@ private:
     bool m_initialized;
     bool m_muted;
     int m_wpm;
+    ULONGLONG m_lastSpeakTickCount;
+    std::wstring m_lastSpokenMessage;
+    AlertPriority m_lastPriority;
     mutable std::mutex m_mutex;
     std::vector<SpokenLogEntry> m_logHistory;
 };

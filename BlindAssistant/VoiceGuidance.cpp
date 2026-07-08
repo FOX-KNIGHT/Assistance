@@ -5,7 +5,8 @@
 #include <algorithm>
 
 VoiceGuidance::VoiceGuidance()
-    : m_pVoice(nullptr), m_initialized(false), m_muted(false), m_wpm(160) {
+    : m_pVoice(nullptr), m_initialized(false), m_muted(false), m_wpm(160),
+      m_lastSpeakTickCount(0), m_lastPriority(AlertPriority::ROUTINE) {
 }
 
 VoiceGuidance::~VoiceGuidance() {
@@ -28,7 +29,7 @@ bool VoiceGuidance::Initialize() {
     hr = CoCreateInstance(CLSID_SpVoice, NULL, CLSCTX_ALL, IID_ISpVoice, (void**)&m_pVoice);
     if (SUCCEEDED(hr) && m_pVoice) {
         m_initialized = true;
-        SetSpeechRate(190); // Default 190 WPM for crisp real-time blind navigation
+        SetSpeechRate(185); // Natural responsive pace for blind users
         return true;
     }
     return false;
@@ -36,6 +37,36 @@ bool VoiceGuidance::Initialize() {
 
 void VoiceGuidance::SpeakAlert(const std::wstring& message, AlertPriority priority) {
     std::lock_guard<std::mutex> lock(m_mutex);
+
+    if (m_muted || !m_initialized || !m_pVoice || message.empty()) return;
+
+    ULONGLONG now = GetTickCount64();
+
+    // Industry Wearable Audio Cooldown Scheduler:
+    // Prevents stuttering or voice stopping every time an object shifts slightly
+    ULONGLONG requiredCooldownMs = 3800; // Routine "Corridor clear"
+    if (priority == AlertPriority::CRITICAL_EMERGENCY) {
+        requiredCooldownMs = 1300; // Emergency alerts can repeat every 1.3s if hazard persists
+    } else if (priority == AlertPriority::WARNING) {
+        requiredCooldownMs = 2400; // Evasion guidance ("Take 2 steps Right") needs 2.4s calm window
+    }
+
+    // Check if SAPI is currently in the middle of speaking a sentence
+    SPVOICESTATUS status;
+    bool isSpeaking = false;
+    if (SUCCEEDED(m_pVoice->GetStatus(&status, NULL))) {
+        isSpeaking = (status.dwRunningState == SPRS_IS_SPEAKING);
+    }
+
+    // If currently speaking a sentence, DO NOT interrupt it unless this is a Level 4 EMERGENCY
+    if (isSpeaking && priority != AlertPriority::CRITICAL_EMERGENCY) {
+        return;
+    }
+
+    // If cooldown has not elapsed and it's not a priority preemption over routine/warning, skip
+    if ((now - m_lastSpeakTickCount) < requiredCooldownMs && priority <= m_lastPriority && message == m_lastSpokenMessage) {
+        return;
+    }
 
     SpokenLogEntry entry;
     entry.message = message;
@@ -46,11 +77,16 @@ void VoiceGuidance::SpeakAlert(const std::wstring& message, AlertPriority priori
         m_logHistory.erase(m_logHistory.begin());
     }
 
-    if (m_muted || !m_initialized || !m_pVoice) return;
+    // Only purge SAPI queue immediately if this is an emergency preemption
+    DWORD flags = SPF_ASYNC;
+    if (priority == AlertPriority::CRITICAL_EMERGENCY) {
+        flags |= SPF_PURGEBEFORESPEAK;
+    }
 
-    // Industry real-time sync: ALWAYS purge previous speech queue so alerts never lag behind real time
-    DWORD flags = SPF_ASYNC | SPF_PURGEBEFORESPEAK;
     m_pVoice->Speak(message.c_str(), flags, NULL);
+    m_lastSpeakTickCount = now;
+    m_lastSpokenMessage = message;
+    m_lastPriority = priority;
 }
 
 void VoiceGuidance::PlaySonarWarning(float distanceMeters) {
