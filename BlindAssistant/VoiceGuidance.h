@@ -27,6 +27,7 @@ public:
 
     bool Initialize();
     void SpeakAlert(const std::wstring& message, AlertPriority priority = AlertPriority::ROUTINE);
+    void PlaySonarWarning(float distanceMeters); // Real-world acoustic warning pulse before speech
     void SetSpeechRate(int wpm); // 120 to 300 WPM
     void SetMuted(bool muted);
     bool IsMuted() const;

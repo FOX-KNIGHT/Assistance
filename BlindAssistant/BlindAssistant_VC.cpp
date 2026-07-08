@@ -122,7 +122,17 @@ void ProcessNextNavigationFrame(HWND hwnd) {
                         cv::FONT_HERSHEY_SIMPLEX, 0.55, cv::Scalar(0, 0, 0), 2);
         }
 
-        // Trigger Spatial SAPI Voice Alert if prompt changed or priority threat
+        // Trigger Acoustic Sonar Warning & Spatial SAPI Voice Alert
+        float minDepth = 99.0f;
+        for (const auto& obs : g_activeTracks) {
+            if (obs.kinematics.depthZ < minDepth) {
+                minDepth = obs.kinematics.depthZ;
+            }
+        }
+        if (minDepth < 1.7f) {
+            g_voice.PlaySonarWarning(minDepth);
+        }
+
         if (g_currentStatus.voicePrompt != g_lastSpokenPrompt) {
             AlertPriority prio = AlertPriority::ROUTINE;
             if (g_currentStatus.recommendedCommand == NavigationCommand::STOP_IMMEDIATE) {
@@ -276,6 +286,26 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             auto report = VerifyPipeline::RunComprehensiveQA();
             MessageBoxA(hwnd, report.summaryLog.c_str(), "BlindAssistant - Automated Hardware & QA Verification",
                 MB_OK | (report.passedAllChecks ? MB_ICONINFORMATION : MB_ICONWARNING));
+        }
+        break;
+    }
+    case WM_KEYDOWN:
+    {
+        // Universal Hardware Keyboard Hotkeys for Visually Impaired Users
+        if (wParam == VK_SPACE) {
+            std::wstringstream ss;
+            ss << L"Status check: " << g_currentStatus.voicePrompt << L" Active hazards: " << g_activeTracks.size();
+            g_voice.SpeakAlert(ss.str(), AlertPriority::WARNING);
+        } else if (wParam == 'M') {
+            bool current = g_voice.IsMuted();
+            g_voice.SetMuted(!current);
+            g_voice.SpeakAlert(!current ? L"Audio Muted" : L"Audio Unmuted");
+        } else if (wParam == 'R') {
+            g_fastSpeechRate = !g_fastSpeechRate;
+            g_voice.SetSpeechRate(g_fastSpeechRate ? 220 : 160);
+            g_voice.SpeakAlert(g_fastSpeechRate ? L"Fast speech mode" : L"Normal speech mode");
+        } else if (wParam == 'C') {
+            PostMessage(hwnd, WM_COMMAND, IDC_BTN_CAMERA_SWITCH, 0);
         }
         break;
     }

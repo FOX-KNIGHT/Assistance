@@ -56,6 +56,15 @@ void VoiceGuidance::SpeakAlert(const std::wstring& message, AlertPriority priori
     m_pVoice->Speak(message.c_str(), flags, NULL);
 }
 
+void VoiceGuidance::PlaySonarWarning(float distanceMeters) {
+    if (m_muted || distanceMeters > 2.5f) return;
+    // Acoustic Sonar Earcon: pitch scales inversely with distance
+    // e.g. 2.0m -> ~1000Hz, 0.5m -> ~2200Hz
+    DWORD freq = (DWORD)(1000.0f + ((std::max)(0.0f, 2.0f - distanceMeters) * 800.0f));
+    DWORD dur = (distanceMeters < 1.0f) ? 120 : 60;
+    Beep(freq, dur);
+}
+
 void VoiceGuidance::SetSpeechRate(int wpm) {
     m_wpm = (std::max)(120, (std::min)(300, wpm));
     if (m_initialized && m_pVoice) {
