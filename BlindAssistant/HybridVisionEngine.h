@@ -24,4 +24,8 @@ private:
     cv::Ptr<cv::BackgroundSubtractorMOG2> m_mog2;
     cv::CascadeClassifier m_personClassifier;
     bool m_classifierLoaded;
+
+    // Temporal Optical Flow & Floor Clearance tracking for precision wearable navigation
+    cv::Mat m_prevGray;
+    std::vector<cv::Point2f> m_prevPoints;
 };

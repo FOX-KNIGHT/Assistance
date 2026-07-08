@@ -65,20 +65,24 @@ std::wstring OccupancyGrid::CommandToVoiceString(NavigationCommand cmd, float cl
 
     switch (cmd) {
     case NavigationCommand::STOP_IMMEDIATE:
-        ss << L"STOP! Hazard " << closestDepth << L" meters ahead!";
+        if (closestDepth < 1.4f) {
+            ss << L"EMERGENCY STOP! Immediate obstacle at " << closestDepth << L" meters!";
+        } else {
+            ss << L"STOP! Hazard at " << closestDepth << L" meters ahead!";
+        }
         break;
     case NavigationCommand::MOVE_RIGHT:
-        ss << L"Center obstacle. Step Right.";
+        ss << L"Obstacle ahead. Sidestep Right.";
         break;
     case NavigationCommand::MOVE_LEFT:
-        ss << L"Center obstacle. Step Left.";
+        ss << L"Obstacle ahead. Sidestep Left.";
         break;
     case NavigationCommand::CAUTION_SLOW:
-        ss << L"Caution nearby. Center clear.";
+        ss << L"Caution side obstacle. Walkway clear.";
         break;
     case NavigationCommand::CLEAR_CORRIDOR:
     default:
-        ss << L"Corridor clear.";
+        ss << L"Corridor clear ahead.";
         break;
     }
     return ss.str();
