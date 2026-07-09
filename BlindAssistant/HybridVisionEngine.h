@@ -23,6 +23,7 @@ public:
 private:
     cv::Ptr<cv::BackgroundSubtractorMOG2> m_mog2;
     cv::CascadeClassifier m_personClassifier;
+    cv::HOGDescriptor m_hogPeopleDetector;
     bool m_classifierLoaded;
 
     // Temporal Optical Flow & Floor Clearance tracking for precision wearable navigation

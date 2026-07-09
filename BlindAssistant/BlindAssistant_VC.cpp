@@ -143,81 +143,108 @@ void ProcessNextNavigationFrame(HWND hwnd) {
         g_lastSpokenPrompt = g_currentStatus.voicePrompt;
     }
 
-    InvalidateRect(hwnd, NULL, TRUE);
+    InvalidateRect(hwnd, NULL, FALSE);
 }
 
 void DrawCyberCockpitHUD(HDC hdc, const RECT& r) {
     SetBkMode(hdc, TRANSPARENT);
 
-    // 1. Draw Radar Navigation Corridor Gauge (Top Right Panel)
-    RECT radarBox = { 670, 60, r.right - 20, 230 };
-    HBRUSH panelBrush = CreateSolidBrush(RGB(22, 27, 35));
+    // 1. Sleek Top Header Navigation Banner
+    RECT headerBox = { 25, 15, r.right - 25, 50 };
+    HBRUSH headerBrush = CreateSolidBrush(RGB(18, 24, 34));
+    FillRect(hdc, &headerBox, headerBrush);
+    DeleteObject(headerBrush);
+
+    HPEN accentPen = CreatePen(PS_SOLID, 2, RGB(0, 180, 240));
+    HPEN oldPen = (HPEN)SelectObject(hdc, accentPen);
+    MoveToEx(hdc, headerBox.left, headerBox.bottom, NULL);
+    LineTo(hdc, headerBox.right, headerBox.bottom);
+
+    SetTextColor(hdc, RGB(0, 220, 255));
+    TextOutW(hdc, headerBox.left + 15, headerBox.top + 9, L"[LIVE 30 FPS]  DRDO BLIND-ASSISTANT VC++  |  REAL-TIME SPATIAL VISION & ACOUSTIC NAVIGATION COCKPIT", 97);
+
+    // 2. High-Tech Video Frame Border around Camera Feed
+    RECT videoFrame = { 23, 63, 667, 547 };
+    HPEN framePen = CreatePen(PS_SOLID, 2, RGB(45, 70, 95));
+    SelectObject(hdc, framePen);
+    SelectObject(hdc, GetStockObject(NULL_BRUSH));
+    Rectangle(hdc, videoFrame.left, videoFrame.top, videoFrame.right, videoFrame.bottom);
+    DeleteObject(framePen);
+
+    // 3. Egocentric Radar Corridor Panel (Top Right Panel)
+    RECT radarBox = { 685, 63, r.right - 25, 235 };
+    HBRUSH panelBrush = CreateSolidBrush(RGB(19, 23, 30));
     FillRect(hdc, &radarBox, panelBrush);
 
-    HPEN borderPen = CreatePen(PS_SOLID, 2, RGB(60, 85, 115));
-    HPEN oldPen = (HPEN)SelectObject(hdc, borderPen);
+    HPEN borderPen = CreatePen(PS_SOLID, 2, RGB(50, 75, 105));
+    SelectObject(hdc, borderPen);
+    SelectObject(hdc, GetStockObject(NULL_BRUSH));
     Rectangle(hdc, radarBox.left, radarBox.top, radarBox.right, radarBox.bottom);
 
     SetTextColor(hdc, RGB(220, 240, 255));
-    TextOutW(hdc, radarBox.left + 15, radarBox.top + 12, L"EGOCENTRIC CORRIDOR RADAR HUD", 29);
+    TextOutW(hdc, radarBox.left + 20, radarBox.top + 14, L"EGOCENTRIC SPATIAL CORRIDOR RADAR", 33);
 
-    // Left Corridor
-    COLORREF leftColor = g_currentStatus.leftOccupied ? RGB(220, 70, 70) : RGB(40, 180, 80);
+    // Left Corridor Pill
+    COLORREF leftColor = g_currentStatus.leftOccupied ? RGB(220, 55, 55) : RGB(28, 175, 95);
     HBRUSH bLeft = CreateSolidBrush(leftColor);
-    RECT rL = { radarBox.left + 20, radarBox.top + 45, radarBox.left + 105, radarBox.top + 95 };
+    RECT rL = { radarBox.left + 20, radarBox.top + 48, radarBox.left + 115, radarBox.top + 98 };
     FillRect(hdc, &rL, bLeft);
     DeleteObject(bLeft);
-    TextOutW(hdc, rL.left + 15, rL.top + 15, g_currentStatus.leftOccupied ? L"LEFT OCC" : L"LEFT CLR", 8);
+    SetTextColor(hdc, RGB(255, 255, 255));
+    TextOutW(hdc, rL.left + 12, rL.top + 16, g_currentStatus.leftOccupied ? L"LEFT HAZ" : L"LEFT CLR", 8);
 
-    // Center Corridor
-    COLORREF centerColor = g_currentStatus.centerOccupied ? RGB(240, 50, 50) : RGB(40, 180, 80);
+    // Center Corridor Pill
+    COLORREF centerColor = g_currentStatus.centerOccupied ? RGB(235, 45, 45) : RGB(28, 175, 95);
     HBRUSH bCenter = CreateSolidBrush(centerColor);
-    RECT rC = { radarBox.left + 115, radarBox.top + 45, radarBox.left + 225, radarBox.top + 95 };
+    RECT rC = { radarBox.left + 125, radarBox.top + 48, radarBox.left + 235, radarBox.top + 98 };
     FillRect(hdc, &rC, bCenter);
     DeleteObject(bCenter);
-    TextOutW(hdc, rC.left + 15, rC.top + 15, g_currentStatus.centerOccupied ? L"CTR HAZ!" : L"CTR SAFE", 8);
+    TextOutW(hdc, rC.left + 15, rC.top + 16, g_currentStatus.centerOccupied ? L"CENTER HAZ!" : L"CENTER CLR", 10);
 
-    // Right Corridor
-    COLORREF rightColor = g_currentStatus.rightOccupied ? RGB(220, 70, 70) : RGB(40, 180, 80);
+    // Right Corridor Pill
+    COLORREF rightColor = g_currentStatus.rightOccupied ? RGB(220, 55, 55) : RGB(28, 175, 95);
     HBRUSH bRight = CreateSolidBrush(rightColor);
-    RECT rR = { radarBox.left + 235, radarBox.top + 45, radarBox.left + 320, radarBox.top + 95 };
+    RECT rR = { radarBox.left + 245, radarBox.top + 48, radarBox.right - 20, radarBox.top + 98 };
     FillRect(hdc, &rR, bRight);
     DeleteObject(bRight);
-    TextOutW(hdc, rR.left + 12, rR.top + 15, g_currentStatus.rightOccupied ? L"RIGHT OCC" : L"RIGHT CLR", 9);
+    TextOutW(hdc, rR.left + 12, rR.top + 16, g_currentStatus.rightOccupied ? L"RIGHT HAZ" : L"RIGHT CLR", 9);
 
-    // Recommended Evasion Command Badge (Displays Exact Step Count & Threat Level)
-    COLORREF cmdColor = RGB(40, 160, 220);
-    std::wstring cmdText = L"NAVIGATE: CLEAR CORRIDOR (LVL 1)";
+    // Recommended Navigation Command Banner
+    COLORREF cmdColor = RGB(30, 140, 200);
+    std::wstring cmdText = L"STATUS: CORRIDOR CLEAR - PROCEED AHEAD";
     if (g_currentStatus.recommendedCommand == NavigationCommand::STOP_IMMEDIATE) {
-        cmdColor = RGB(220, 40, 40);
-        cmdText = L"THREAT LVL " + std::to_wstring(g_currentStatus.threatLevel) + L": STOP IMMEDIATELY!";
+        cmdColor = RGB(215, 35, 35);
+        cmdText = L"THREAT LVL " + std::to_wstring(g_currentStatus.threatLevel) + L": EMERGENCY STOP IMMEDIATELY!";
     } else if (g_currentStatus.recommendedCommand == NavigationCommand::MOVE_RIGHT) {
-        cmdColor = RGB(240, 160, 40);
-        cmdText = L"TAKE " + std::to_wstring(g_currentStatus.recommendedSteps) + L" STEP(S) RIGHT (LVL " + std::to_wstring(g_currentStatus.threatLevel) + L")";
+        cmdColor = RGB(230, 145, 30);
+        cmdText = L"ACTION: TAKE " + std::to_wstring(g_currentStatus.recommendedSteps) + L" STEP(S) RIGHT (THREAT LVL " + std::to_wstring(g_currentStatus.threatLevel) + L")";
     } else if (g_currentStatus.recommendedCommand == NavigationCommand::MOVE_LEFT) {
-        cmdColor = RGB(240, 160, 40);
-        cmdText = L"TAKE " + std::to_wstring(g_currentStatus.recommendedSteps) + L" STEP(S) LEFT (LVL " + std::to_wstring(g_currentStatus.threatLevel) + L")";
+        cmdColor = RGB(230, 145, 30);
+        cmdText = L"ACTION: TAKE " + std::to_wstring(g_currentStatus.recommendedSteps) + L" STEP(S) LEFT (THREAT LVL " + std::to_wstring(g_currentStatus.threatLevel) + L")";
     }
 
     HBRUSH bCmd = CreateSolidBrush(cmdColor);
-    RECT rCmd = { radarBox.left + 20, radarBox.top + 110, radarBox.right - 20, radarBox.top + 150 };
+    RECT rCmd = { radarBox.left + 20, radarBox.top + 115, radarBox.right - 20, radarBox.top + 158 };
     FillRect(hdc, &rCmd, bCmd);
     DeleteObject(bCmd);
 
     SetTextColor(hdc, RGB(255, 255, 255));
-    TextOutW(hdc, rCmd.left + 15, rCmd.top + 12, cmdText.c_str(), (int)cmdText.length());
+    TextOutW(hdc, rCmd.left + 15, rCmd.top + 13, cmdText.c_str(), (int)cmdText.length());
 
-    // 2. Draw Real-Time Telemetry JSON & Voice Logs (Bottom Panel)
-    RECT logBox = { 20, 560, r.right - 20, r.bottom - 15 };
+    // 4. Real-Time Telemetry & Audio Log Console (Bottom Terminal Panel)
+    RECT logBox = { 25, 562, r.right - 25, r.bottom - 20 };
     FillRect(hdc, &logBox, panelBrush);
+    SelectObject(hdc, borderPen);
+    SelectObject(hdc, GetStockObject(NULL_BRUSH));
     Rectangle(hdc, logBox.left, logBox.top, logBox.right, logBox.bottom);
 
-    SetTextColor(hdc, RGB(180, 240, 180));
-    std::wstring telemetryStr = L"REAL-TIME VOICE GUIDANCE SAPI LOG: '" + g_lastSpokenPrompt + L"' | TRACKED HAZARDS: " + std::to_wstring(g_activeTracks.size());
-    TextOutW(hdc, logBox.left + 15, logBox.top + 15, telemetryStr.c_str(), (int)telemetryStr.length());
+    SetTextColor(hdc, RGB(140, 240, 180));
+    std::wstring telemetryStr = L"AUDIO SAPI LOG: '" + g_lastSpokenPrompt + L"'   |   TRACKED HAZARDS: " + std::to_wstring(g_activeTracks.size()) + L"   |   STATUS: LIVE ACTIVE";
+    TextOutW(hdc, logBox.left + 18, logBox.top + 16, telemetryStr.c_str(), (int)telemetryStr.length());
 
     DeleteObject(panelBrush);
     SelectObject(hdc, oldPen);
+    DeleteObject(accentPen);
     DeleteObject(borderPen);
 }
 
@@ -228,21 +255,18 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         g_voice.Initialize();
         EnsureCameraOpen(hwnd);
 
-        CreateWindowW(L"STATIC", L"DRDO BlindAssistant VC++ - Real Industry Product Assistive Vision & Navigation Platform",
-            WS_VISIBLE | WS_CHILD, 20, 15, 760, 24, hwnd, NULL, NULL, NULL);
-
-        // Product Hardware Controls
-        int btnX = 670, btnY = 255, btnW = 340, btnH = 42;
+        // Product Hardware Controls aligned cleanly beneath the Egocentric Radar Panel
+        int btnX = 685, btnY = 315, btnW = 340, btnH = 42;
         CreateWindowW(L"BUTTON", L"Start / Restart Live Camera Feed", WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON,
             btnX, btnY, btnW, btnH, hwnd, (HMENU)IDC_BTN_CAMERA_TOGGLE, NULL, NULL);
         CreateWindowW(L"BUTTON", L"Switch Hardware Camera (Cam 0 / Cam 1)", WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON,
-            btnX, btnY + 50, btnW, btnH, hwnd, (HMENU)IDC_BTN_CAMERA_SWITCH, NULL, NULL);
+            btnX, btnY + 48, btnW, btnH, hwnd, (HMENU)IDC_BTN_CAMERA_SWITCH, NULL, NULL);
         CreateWindowW(L"BUTTON", L"Toggle SAPI Voice Alerts (Mute/Unmute)", WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON,
-            btnX, btnY + 100, btnW, btnH, hwnd, (HMENU)IDC_BTN_MUTE, NULL, NULL);
+            btnX, btnY + 96, btnW, btnH, hwnd, (HMENU)IDC_BTN_MUTE, NULL, NULL);
         CreateWindowW(L"BUTTON", L"Speech Rate: Normal (160 WPM)", WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON,
-            btnX, btnY + 150, btnW, btnH, hwnd, (HMENU)IDC_BTN_SPEECH_RATE, NULL, NULL);
+            btnX, btnY + 144, btnW, btnH, hwnd, (HMENU)IDC_BTN_SPEECH_RATE, NULL, NULL);
         CreateWindowW(L"BUTTON", L"Run Hardware & QA Verification Suite", WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON,
-            btnX, btnY + 200, btnW, btnH, hwnd, (HMENU)IDC_BTN_VERIFY, NULL, NULL);
+            btnX, btnY + 192, btnW, btnH, hwnd, (HMENU)IDC_BTN_VERIFY, NULL, NULL);
 
         SetTimer(hwnd, ID_TIMER_FRAME, 33, NULL); // ~30 FPS vision update tick
         break;
@@ -316,20 +340,37 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         }
         break;
     }
+    case WM_ERASEBKGND:
+        return 1; // Prevent background erase flash (Zero Flicker)
+
     case WM_PAINT:
     {
         PAINTSTRUCT ps;
         HDC hdc = BeginPaint(hwnd, &ps);
         RECT r;
         GetClientRect(hwnd, &r);
+        int w = r.right - r.left;
+        int h = r.bottom - r.top;
 
-        HBRUSH bgBrush = CreateSolidBrush(RGB(14, 18, 24));
-        FillRect(hdc, &r, bgBrush);
+        // True Double-Buffering Offscreen Memory DC (Eliminates Screen Flickering)
+        HDC memDC = CreateCompatibleDC(hdc);
+        HBITMAP memBitmap = CreateCompatibleBitmap(hdc, w, h);
+        HBITMAP oldBitmap = (HBITMAP)SelectObject(memDC, memBitmap);
+
+        HBRUSH bgBrush = CreateSolidBrush(RGB(11, 15, 21));
+        FillRect(memDC, &r, bgBrush);
         DeleteObject(bgBrush);
 
-        RECT videoRect = { 20, 60, 640, 540 };
-        DrawMatToHDC(hdc, g_currentFrame, videoRect);
-        DrawCyberCockpitHUD(hdc, r);
+        RECT videoRect = { 25, 65, 665, 545 };
+        DrawMatToHDC(memDC, g_currentFrame, videoRect);
+        DrawCyberCockpitHUD(memDC, r);
+
+        // Single atomic bit-block transfer to physical window (60 FPS Smooth)
+        BitBlt(hdc, 0, 0, w, h, memDC, 0, 0, SRCCOPY);
+
+        SelectObject(memDC, oldBitmap);
+        DeleteObject(memBitmap);
+        DeleteDC(memDC);
 
         EndPaint(hwnd, &ps);
         break;

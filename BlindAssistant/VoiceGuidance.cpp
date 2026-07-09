@@ -42,13 +42,29 @@ void VoiceGuidance::SpeakAlert(const std::wstring& message, AlertPriority priori
 
     ULONGLONG now = GetTickCount64();
 
-    // Industry Wearable Audio Cooldown Scheduler:
-    // Prevents stuttering or voice stopping every time an object shifts slightly
-    ULONGLONG requiredCooldownMs = 3800; // Routine "Corridor clear"
+    // Intelligent Human-Like Speech Gating:
+    // 1. Never repeatedly nag "Corridor clear ahead." once already spoken
+    if (message == L"Corridor clear ahead." && m_lastSpokenMessage == L"Corridor clear ahead.") {
+        if ((now - m_lastSpeakTickCount) < 20000) { // Only remind once every 20 seconds if still clear
+            return;
+        }
+    }
+
+    // 2. Extract core semantic instruction (first sentence up to '.' or first 18 chars)
+    size_t dotPos = message.find(L'.');
+    std::wstring coreInstruction = (dotPos != std::wstring::npos) ? message.substr(0, dotPos) : message;
+    size_t lastDotPos = m_lastSpokenMessage.find(L'.');
+    std::wstring lastCoreInstruction = (lastDotPos != std::wstring::npos) ? m_lastSpokenMessage.substr(0, lastDotPos) : m_lastSpokenMessage;
+
+    // 3. If the core instruction is identical (e.g. "Take 2 steps Right"), don't nag every 2 seconds!
+    // Require 10 seconds before reminding the user of the exact same evasion instruction.
+    ULONGLONG requiredCooldownMs = 3800;
     if (priority == AlertPriority::CRITICAL_EMERGENCY) {
-        requiredCooldownMs = 1300; // Emergency alerts can repeat every 1.3s if hazard persists
+        requiredCooldownMs = 2200; // Emergency alert calm interval
+    } else if (coreInstruction == lastCoreInstruction && !coreInstruction.empty()) {
+        requiredCooldownMs = 10000; // 10-second calm window for same instruction
     } else if (priority == AlertPriority::WARNING) {
-        requiredCooldownMs = 2400; // Evasion guidance ("Take 2 steps Right") needs 2.4s calm window
+        requiredCooldownMs = 2800; // New warning state change
     }
 
     // Check if SAPI is currently in the middle of speaking a sentence
@@ -63,8 +79,8 @@ void VoiceGuidance::SpeakAlert(const std::wstring& message, AlertPriority priori
         return;
     }
 
-    // If cooldown has not elapsed and it's not a priority preemption over routine/warning, skip
-    if ((now - m_lastSpeakTickCount) < requiredCooldownMs && priority <= m_lastPriority && message == m_lastSpokenMessage) {
+    // If calm interval has not elapsed and it's not a higher emergency priority, stay silent
+    if ((now - m_lastSpeakTickCount) < requiredCooldownMs && priority <= m_lastPriority) {
         return;
     }
 

@@ -105,25 +105,25 @@ std::wstring OccupancyGrid::CommandToVoiceString(NavigationCommand cmd, float cl
     switch (cmd) {
     case NavigationCommand::STOP_IMMEDIATE:
         if (threatLevel == 4 && approachSpeed > 0.4f) {
-            ss << L"EMERGENCY STOP! Person fast approaching at " << approachSpeed << L" meters per second!";
-        } else if (closestDepth < 1.4f) {
-            ss << L"EMERGENCY STOP! Immediate obstacle at " << closestDepth << L" meters!";
+            ss << L"EMERGENCY STOP! Person fast approaching!";
         } else {
-            ss << L"STOP! Hazard at " << closestDepth << L" meters ahead!";
+            ss << L"STOP! Immediate hazard at " << closestDepth << L" meters!";
         }
         break;
     case NavigationCommand::MOVE_RIGHT:
+        ss << L"Take " << steps << L" step" << (steps > 1 ? L"s" : L"") << L" Right. ";
         if (threatLevel >= 3 && approachSpeed > 0.2f) {
-            ss << L"Person approaching at " << approachSpeed << L" meters per second. Take " << steps << L" step" << (steps > 1 ? L"s" : L"") << L" Right.";
+            ss << L"Person approaching.";
         } else {
-            ss << L"Obstacle " << closestDepth << L"m ahead. Take " << steps << L" step" << (steps > 1 ? L"s" : L"") << L" Right.";
+            ss << L"Obstacle " << closestDepth << L" meters ahead.";
         }
         break;
     case NavigationCommand::MOVE_LEFT:
+        ss << L"Take " << steps << L" step" << (steps > 1 ? L"s" : L"") << L" Left. ";
         if (threatLevel >= 3 && approachSpeed > 0.2f) {
-            ss << L"Person approaching at " << approachSpeed << L" meters per second. Take " << steps << L" step" << (steps > 1 ? L"s" : L"") << L" Left.";
+            ss << L"Person approaching.";
         } else {
-            ss << L"Obstacle " << closestDepth << L"m ahead. Take " << steps << L" step" << (steps > 1 ? L"s" : L"") << L" Left.";
+            ss << L"Obstacle " << closestDepth << L" meters ahead.";
         }
         break;
     case NavigationCommand::CAUTION_SLOW:
